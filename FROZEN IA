@@ -1,0 +1,744 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Send, User, Snowflake, Sparkles, RotateCcw, Lightbulb, Camera, Save, Trash2, Plus, Search, X } from 'lucide-react';
+
+export default function FrozenAI() {
+  const [userName, setUserName] = useState('');
+  const [tempName, setTempName] = useState('');
+  const [hasStarted, setHasStarted] = useState(false);
+  const [showLanguageChoice, setShowLanguageChoice] = useState(false);
+  const [language, setLanguage] = useState('fr');
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [savedConversations, setSavedConversations] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSidebar, setShowSidebar] = useState(true);
+  const [currentChatTitle, setCurrentChatTitle] = useState('');
+  const messagesEndRef = useRef(null);
+
+  const translations = {
+    fr: {
+      greeting: (name) => `Salut ${name} ! 😊 Je suis **Frozen AI**, ton assistant sympa. Ravi de te rencontrer ! Comment je peux t'aider ?`,
+      newChat: (name) => `Hey ${name} ! 😊 Nouveau chat, nouvelles possibilités. Comment je peux t'aider ?`,
+      reset: (name) => `Re-bonjour ${name} ! 😊 On recommence à zéro. Comment je peux t'aider ?`,
+      system: (name) => `Tu es Frozen AI, un assistant IA sympa et accessible. Tu parles avec ${name}. Réponds UNIQUEMENT en français, avec un ton amical et décontracté (tu tutoies). Tu es intelligent mais pas prétentieux, tu utilises un langage simple et naturel. Utilise parfois le prénom ${name} dans tes réponses. Tu peux utiliser le markdown (** pour le gras, * pour l'italique).`,
+      placeholder: '💬 Écris ton message...',
+      suggestions: [
+        "💡 Explique-moi un concept scientifique",
+        "📚 Aide-moi à apprendre quelque chose",
+        "🎨 Donne-moi des idées créatives",
+        "🤔 Conseille-moi sur un sujet",
+        "🖼️ Génère une image pour moi"
+      ]
+    },
+    en: {
+      greeting: (name) => `Hi ${name}! 😊 I'm **Frozen AI**, your friendly assistant. Nice to meet you! How can I help?`,
+      newChat: (name) => `Hey ${name}! 😊 New chat, new possibilities. How can I help you?`,
+      reset: (name) => `Hello again ${name}! 😊 Starting fresh. How can I help?`,
+      system: (name) => `You are Frozen AI, a friendly and accessible AI assistant. You're talking with ${name}. Respond ONLY in English, with a friendly and casual tone. You're smart but not pretentious, use simple and natural language. Sometimes use ${name}'s first name in your responses. You can use markdown (** for bold, * for italic).`,
+      placeholder: '💬 Type your message...',
+      suggestions: [
+        "💡 Explain a scientific concept",
+        "📚 Help me learn something",
+        "🎨 Give me creative ideas",
+        "🤔 Give me advice on a topic",
+        "🖼️ Generate an image for me"
+      ]
+    },
+    de: {
+      greeting: (name) => `Hallo ${name}! 😊 Ich bin **Frozen AI**, dein freundlicher Assistent. Schön dich kennenzulernen! Wie kann ich dir helfen?`,
+      newChat: (name) => `Hey ${name}! 😊 Neuer Chat, neue Möglichkeiten. Wie kann ich dir helfen?`,
+      reset: (name) => `Hallo nochmal ${name}! 😊 Fangen wir von vorne an. Wie kann ich helfen?`,
+      system: (name) => `Du bist Frozen AI, ein freundlicher und zugänglicher KI-Assistent. Du sprichst mit ${name}. Antworte NUR auf Deutsch, mit einem freundlichen und lockeren Ton. Du bist intelligent aber nicht arrogant, verwende einfache und natürliche Sprache. Verwende manchmal den Vornamen ${name} in deinen Antworten. Du kannst Markdown verwenden (** für fett, * für kursiv).`,
+      placeholder: '💬 Schreib deine Nachricht...',
+      suggestions: [
+        "💡 Erkläre mir ein wissenschaftliches Konzept",
+        "📚 Hilf mir etwas zu lernen",
+        "🎨 Gib mir kreative Ideen",
+        "🤔 Gib mir Rat zu einem Thema",
+        "🖼️ Generiere ein Bild für mich"
+      ]
+    },
+    es: {
+      greeting: (name) => `¡Hola ${name}! 😊 Soy **Frozen AI**, tu asistente amigable. ¡Encantado de conocerte! ¿Cómo puedo ayudarte?`,
+      newChat: (name) => `¡Hey ${name}! 😊 Nuevo chat, nuevas posibilidades. ¿Cómo puedo ayudarte?`,
+      reset: (name) => `¡Hola de nuevo ${name}! 😊 Empezamos de cero. ¿Cómo puedo ayudar?`,
+      system: (name) => `Eres Frozen AI, un asistente de IA amigable y accesible. Estás hablando con ${name}. Responde SOLO en español, con un tono amigable y casual (tutea). Eres inteligente pero no pretencioso, usa lenguaje simple y natural. A veces usa el nombre ${name} en tus respuestas. Puedes usar markdown (** para negrita, * para cursiva).`,
+      placeholder: '💬 Escribe tu mensaje...',
+      suggestions: [
+        "💡 Explícame un concepto científico",
+        "📚 Ayúdame a aprender algo",
+        "🎨 Dame ideas creativas",
+        "🤔 Aconséjame sobre un tema",
+        "🖼️ Genera una imagen para mí"
+      ]
+    },
+    it: {
+      greeting: (name) => `Ciao ${name}! 😊 Sono **Frozen AI**, il tuo assistente amichevole. Piacere di conoscerti! Come posso aiutarti?`,
+      newChat: (name) => `Ciao ${name}! 😊 Nuova chat, nuove possibilità. Come posso aiutarti?`,
+      reset: (name) => `Ciao di nuovo ${name}! 😊 Ricominciamo da zero. Come posso aiutare?`,
+      system: (name) => `Sei Frozen AI, un assistente IA amichevole e accessibile. Stai parlando con ${name}. Rispondi SOLO in italiano, con un tono amichevole e informale (dai del tu). Sei intelligente ma non presuntuoso, usa un linguaggio semplice e naturale. A volte usa il nome ${name} nelle tue risposte. Puoi usare markdown (** per grassetto, * per corsivo).`,
+      placeholder: '💬 Scrivi il tuo messaggio...',
+      suggestions: [
+        "💡 Spiegami un concetto scientifico",
+        "📚 Aiutami ad imparare qualcosa",
+        "🎨 Dammi idee creative",
+        "🤔 Consigliami su un argomento",
+        "🖼️ Genera un'immagine per me"
+      ]
+    }
+  };
+
+  const t = translations[language];
+  const suggestions = t.suggestions;
+
+  useEffect(() => {
+    const saved = localStorage.getItem('frozenai_conversations');
+    if (saved) {
+      setSavedConversations(JSON.parse(saved));
+    }
+    const savedLanguage = localStorage.getItem('frozenai_language');
+    if (savedLanguage) {
+      setLanguage(savedLanguage);
+    }
+  }, []);
+
+  const renderMarkdown = (text) => {
+    let html = text;
+    html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+    html = html.replace(/`(.+?)`/g, '<code class="bg-gray-200 px-1 rounded">$1</code>');
+    html = html.replace(/^\- (.+)$/gm, '<li class="ml-4">• $1</li>');
+    html = html.replace(/\n/g, '<br/>');
+    return html;
+  };
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const generateAutoTitle = (userMessage) => {
+    const words = userMessage.toLowerCase().split(' ');
+    
+    if (words.some(w => ['code', 'programmer', 'développer', 'bug'].includes(w))) {
+      return '💻 Discussion sur le code';
+    }
+    if (words.some(w => ['recette', 'cuisine', 'cuisiner', 'plat'].includes(w))) {
+      return '🍳 Conseils cuisine';
+    }
+    if (words.some(w => ['apprendre', 'expliquer', 'comprendre', 'leçon'].includes(w))) {
+      return '📚 Session d\'apprentissage';
+    }
+    if (words.some(w => ['image', 'dessin', 'créer', 'design'].includes(w))) {
+      return '🎨 Projet créatif';
+    }
+    if (words.some(w => ['aide', 'conseil', 'idée', 'suggestion'].includes(w))) {
+      return '💡 Demande de conseil';
+    }
+    
+    const truncated = userMessage.substring(0, 30);
+    return truncated.length < userMessage.length ? `${truncated}...` : truncated;
+  };
+
+  const handleNameSubmit = () => {
+    if (!tempName.trim()) return;
+    setShowLanguageChoice(true);
+  };
+
+  const handleLanguageChoice = (lang) => {
+    setLanguage(lang);
+    localStorage.setItem('frozenai_language', lang);
+    setUserName(tempName.trim());
+    setHasStarted(true);
+    setMessages([
+      { 
+        role: 'assistant', 
+        content: translations[lang].greeting(tempName.trim())
+      }
+    ]);
+  };
+
+  const handleStartKeyPress = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleNameSubmit();
+    }
+  };
+
+  const createNewChat = () => {
+    if (messages.length > 1) {
+      const shouldSave = window.confirm('Veux-tu sauvegarder la conversation actuelle avant de créer un nouveau chat ?');
+      if (shouldSave) {
+        saveConversation(true);
+      }
+    }
+    
+    setCurrentChatTitle('');
+    setMessages([
+      { 
+        role: 'assistant', 
+        content: t.newChat(userName)
+      }
+    ]);
+  };
+
+  const resetChat = () => {
+    const shouldReset = window.confirm('Veux-tu vraiment recommencer ? La conversation actuelle sera perdue si tu ne la sauvegardes pas.');
+    if (shouldReset) {
+      setCurrentChatTitle('');
+      setMessages([
+        { 
+          role: 'assistant', 
+          content: t.reset(userName)
+        }
+      ]);
+    }
+  };
+
+  const saveConversation = (isAuto = false) => {
+    const timestamp = new Date().toLocaleString('fr-FR');
+    let conversationTitle;
+    
+    if (isAuto) {
+      if (currentChatTitle) {
+        conversationTitle = currentChatTitle;
+      } else {
+        const firstUserMessage = messages.find(m => m.role === 'user');
+        conversationTitle = firstUserMessage 
+          ? generateAutoTitle(firstUserMessage.content)
+          : `Conversation du ${timestamp}`;
+      }
+    } else {
+      conversationTitle = prompt('Donne un titre à cette conversation :', currentChatTitle || '') || currentChatTitle || `Conversation du ${timestamp}`;
+    }
+    
+    const newSave = {
+      id: Date.now(),
+      title: conversationTitle,
+      userName: userName,
+      messages: messages,
+      timestamp: timestamp
+    };
+
+    const updated = [newSave, ...savedConversations];
+    setSavedConversations(updated);
+    localStorage.setItem('frozenai_conversations', JSON.stringify(updated));
+    
+    if (!isAuto) {
+      alert('💾 Conversation sauvegardée !');
+    }
+  };
+
+  const loadConversation = (conv) => {
+    if (messages.length > 1) {
+      const shouldSave = window.confirm('Veux-tu sauvegarder la conversation actuelle avant de charger celle-ci ?');
+      if (shouldSave) {
+        saveConversation(true);
+      }
+    }
+    
+    setUserName(conv.userName);
+    setMessages(conv.messages);
+    setCurrentChatTitle(conv.title);
+  };
+
+  const deleteConversation = (id, e) => {
+    e.stopPropagation();
+    const shouldDelete = window.confirm('Supprimer cette conversation ?');
+    if (shouldDelete) {
+      const updated = savedConversations.filter(c => c.id !== id);
+      setSavedConversations(updated);
+      localStorage.setItem('frozenai_conversations', JSON.stringify(updated));
+    }
+  };
+
+  const searchConversations = () => {
+    if (!searchQuery.trim()) return savedConversations;
+    
+    const query = searchQuery.toLowerCase();
+    return savedConversations.filter(conv => {
+      if (conv.title.toLowerCase().includes(query)) return true;
+      return conv.messages.some(msg => 
+        msg.content.toLowerCase().includes(query)
+      );
+    });
+  };
+
+  const generateImage = (prompt) => {
+    setIsGeneratingImage(true);
+    
+    setTimeout(() => {
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `🎨 Désolé ${userName}, la génération d'images n'est pas encore disponible dans cette version. Mais je peux t'aider à **décrire** en détail l'image que tu veux créer, te donner des **conseils** pour la créer avec des outils comme DALL-E, Midjourney ou Stable Diffusion ! 
+
+Dis-moi : **quel type d'image veux-tu créer ?**`
+      }]);
+      setIsGeneratingImage(false);
+    }, 1500);
+  };
+
+  const sendMessage = async (customMessage = null) => {
+    const messageToSend = customMessage || input.trim();
+    if (!messageToSend || isLoading) return;
+
+    setInput('');
+    
+    if (messages.length === 1 && !currentChatTitle) {
+      const autoTitle = generateAutoTitle(messageToSend);
+      setCurrentChatTitle(autoTitle);
+    }
+    
+    setMessages(prev => [...prev, { role: 'user', content: messageToSend }]);
+    
+    if (messageToSend.toLowerCase().includes('génère') && messageToSend.toLowerCase().includes('image')) {
+      generateImage(messageToSend);
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [
+            ...messages.map(msg => ({
+              role: msg.role === 'assistant' ? 'assistant' : 'user',
+              content: msg.content
+            })),
+            { role: 'user', content: messageToSend }
+          ],
+          system: t.system(userName)
+        })
+      });
+
+      const data = await response.json();
+      const assistantMessage = data.content[0].text;
+      
+      setMessages(prev => [...prev, { role: 'assistant', content: assistantMessage }]);
+    } catch (error) {
+      setMessages(prev => [...prev, { 
+        role: 'assistant', 
+        content: 'Oups, petit bug technique ! 😅 Réessaie dans un instant.' 
+      }]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleKeyPress = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  };
+
+  if (!hasStarted) {
+    if (showLanguageChoice) {
+      return (
+        <div className="flex flex-col items-center justify-center h-screen bg-gradient-to-br from-sky-100 via-blue-100 to-purple-100 relative overflow-hidden">
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            {[...Array(20)].map((_, i) => (
+              <Snowflake
+                key={i}
+                className="absolute text-blue-300 opacity-40 animate-pulse"
+                size={Math.random() * 30 + 15}
+                style={{
+                  left: `${Math.random() * 100}%`,
+                  top: `${Math.random() * 100}%`,
+                  animationDelay: `${Math.random() * 2}s`,
+                  animationDuration: `${Math.random() * 3 + 2}s`
+                }}
+              />
+            ))}
+          </div>
+
+          <div className="relative z-10 backdrop-blur-xl bg-white/50 p-12 rounded-3xl shadow-2xl border border-white/30 max-w-md w-full mx-4 animate-fade-in">
+            <div className="text-center mb-8">
+              <h2 className="text-2xl font-bold text-gray-800 mb-4">Choisis ta langue 🌍</h2>
+              <p className="text-gray-600 text-sm">Dans quelle langue veux-tu discuter ?</p>
+            </div>
+
+            <div className="space-y-3">
+              <button
+                onClick={() => handleLanguageChoice('fr')}
+                className="w-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white px-6 py-4 rounded-2xl hover:from-blue-600 hover:to-indigo-700 transition-all shadow-lg hover:shadow-xl transform hover:scale-105 active:scale-95 flex items-center justify-center gap-3"
+              >
+                <span className="text-2xl">🇫🇷</span>
+                <div className="text-left">
+                  <div className="font-semibold">Français</div>
+                </div>
+              </button>
+
+              <button
+                onClick={() => handleLanguageChoice('en')}
+                className="w-full bg-gradient-to-br from-red-500 to-pink-600 text-white px-6 py-4 rounded-2xl hover:from-red-600 hover:to-pink-700 transition-all shadow-lg hover:shadow-xl transform hover:scale-105 active:scale-95 flex items-center justify-center gap-3"
+              >
+                <span className="text-2xl">🇬🇧</span>
+                <div className="text-left">
+                  <div className="font-semibold">English</div>
+                </div>
+              </button>
+
+              <button
+                onClick={() => handleLanguageChoice('de')}
+                className="w-full bg-gradient-to-br from-yellow-500 to-orange-600 text-white px-6 py-4 rounded-2xl hover:from-yellow-600 hover:to-orange-700 transition-all shadow-lg hover:shadow-xl transform hover:scale-105 active:scale-95 flex items-center justify-center gap-3"
+              >
+                <span className="text-2xl">🇩🇪</span>
+                <div className="text-left">
+                  <div className="font-semibold">Deutsch</div>
+                </div>
+              </button>
+
+              <button
+                onClick={() => handleLanguageChoice('es')}
+                className="w-full bg-gradient-to-br from-red-600 to-yellow-500 text-white px-6 py-4 rounded-2xl hover:from-red-700 hover:to-yellow-600 transition-all shadow-lg hover:shadow-xl transform hover:scale-105 active:scale-95 flex items-center justify-center gap-3"
+              >
+                <span className="text-2xl">🇪🇸</span>
+                <div className="text-left">
+                  <div className="font-semibold">Español</div>
+                </div>
+              </button>
+
+              <button
+                onClick={() => handleLanguageChoice('it')}
+                className="w-full bg-gradient-to-br from-green-600 to-red-600 text-white px-6 py-4 rounded-2xl hover:from-green-700 hover:to-red-700 transition-all shadow-lg hover:shadow-xl transform hover:scale-105 active:scale-95 flex items-center justify-center gap-3"
+              >
+                <span className="text-2xl">🇮🇹</span>
+                <div className="text-left">
+                  <div className="font-semibold">Italiano</div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex flex-col items-center justify-center h-screen bg-gradient-to-br from-sky-100 via-blue-100 to-purple-100 relative overflow-hidden">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          {[...Array(20)].map((_, i) => (
+            <Snowflake
+              key={i}
+              className="absolute text-blue-300 opacity-40 animate-pulse"
+              size={Math.random() * 30 + 15}
+              style={{
+                left: `${Math.random() * 100}%`,
+                top: `${Math.random() * 100}%`,
+                animationDelay: `${Math.random() * 2}s`,
+                animationDuration: `${Math.random() * 3 + 2}s`
+              }}
+            />
+          ))}
+        </div>
+
+        <div className="relative z-10 backdrop-blur-xl bg-white/50 p-12 rounded-3xl shadow-2xl border border-white/30 max-w-md w-full mx-4 animate-fade-in">
+          <div className="text-center mb-8">
+            <div className="relative inline-block mb-6">
+              <div className="absolute inset-0 bg-gradient-to-br from-blue-400 to-purple-500 rounded-full blur-2xl opacity-50 animate-pulse"></div>
+              <div className="relative bg-gradient-to-br from-blue-400 to-purple-500 p-6 rounded-full shadow-2xl">
+                <Snowflake className="text-white" size={48} />
+              </div>
+            </div>
+            
+            <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 bg-clip-text text-transparent mb-3">
+              Frozen AI
+            </h1>
+            <p className="text-blue-600 text-lg font-medium mb-2">
+              ✨ Ton assistant sympa et intelligent
+            </p>
+            <p className="text-gray-600 text-sm">
+              Pour qu'on fasse connaissance, dis-moi ton prénom
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <input
+              type="text"
+              value={tempName}
+              onChange={(e) => setTempName(e.target.value)}
+              onKeyPress={handleStartKeyPress}
+              placeholder="Votre prénom..."
+              className="w-full px-6 py-4 bg-white/60 backdrop-blur-sm border-2 border-blue-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent shadow-md transition-all placeholder-blue-400 text-gray-800 text-center text-lg"
+              autoFocus
+            />
+            
+            <button
+              onClick={handleNameSubmit}
+              disabled={!tempName.trim()}
+              className="w-full bg-gradient-to-br from-blue-400 to-purple-500 text-white px-6 py-4 rounded-2xl hover:from-blue-500 hover:to-purple-600 disabled:from-gray-300 disabled:to-gray-400 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl transform hover:scale-105 active:scale-95 font-semibold text-lg flex items-center justify-center gap-2"
+            >
+              <Sparkles size={20} />
+              Continuer
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const filteredConversations = searchConversations();
+
+  return (
+    <div className="flex h-screen bg-gradient-to-br from-sky-100 via-blue-100 to-purple-100 relative overflow-hidden">
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        {[...Array(15)].map((_, i) => (
+          <Snowflake
+            key={i}
+            className="absolute text-blue-300 opacity-40 animate-pulse"
+            size={Math.random() * 20 + 10}
+            style={{
+              left: `${Math.random() * 100}%`,
+              top: `${Math.random() * 100}%`,
+              animationDelay: `${Math.random() * 2}s`,
+              animationDuration: `${Math.random() * 3 + 2}s`
+            }}
+          />
+        ))}
+      </div>
+
+      {showSidebar && (
+        <div className="w-80 relative backdrop-blur-md bg-white/30 border-r border-white/20 shadow-lg flex flex-col z-20">
+          <div className="p-4 border-b border-white/20">
+            <button
+              onClick={createNewChat}
+              className="w-full bg-gradient-to-br from-blue-400 to-purple-500 text-white px-4 py-3 rounded-xl hover:from-blue-500 hover:to-purple-600 transition-all shadow-md flex items-center justify-center gap-2 font-semibold"
+            >
+              <Plus size={20} />
+              Nouveau Chat
+            </button>
+          </div>
+
+          <div className="p-4 border-b border-white/20">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-blue-400" size={18} />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Rechercher..."
+                className="w-full pl-10 pr-4 py-2 bg-white/60 backdrop-blur-sm border border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-400 text-sm text-gray-800 placeholder-blue-400"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-2">
+            {filteredConversations.length === 0 ? (
+              <div className="text-center text-gray-600 mt-10">
+                <Save size={32} className="mx-auto mb-2 opacity-50" />
+                <p className="text-sm">
+                  {searchQuery ? 'Aucun résultat' : 'Aucune conversation'}
+                </p>
+              </div>
+            ) : (
+              filteredConversations.map(conv => (
+                <div
+                  key={conv.id}
+                  onClick={() => loadConversation(conv)}
+                  className="backdrop-blur-sm bg-white/60 p-3 rounded-xl shadow-md border border-blue-100 hover:opacity-80 cursor-pointer transition-all group"
+                >
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-semibold text-gray-800 text-sm truncate">{conv.title}</h3>
+                      <p className="text-xs text-gray-600 mt-1">{conv.timestamp}</p>
+                      <p className="text-xs text-gray-400">{conv.messages.length} messages</p>
+                    </div>
+                    <button
+                      onClick={(e) => deleteConversation(conv.id, e)}
+                      className="opacity-0 group-hover:opacity-100 text-red-500 hover:text-red-700 p-1 transition-opacity"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <button
+            onClick={() => setShowSidebar(false)}
+            className="p-2 text-gray-600 text-xs text-center border-t border-white/20"
+          >
+            Masquer ←
+          </button>
+        </div>
+      )}
+
+      <div className="flex-1 flex flex-col relative z-10">
+        <div className="relative backdrop-blur-md bg-white/30 shadow-lg border-b border-white/20 p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              {!showSidebar && (
+                <button
+                  onClick={() => setShowSidebar(true)}
+                  className="p-2 bg-white/60 rounded-xl hover:opacity-80 transition-all"
+                >
+                  →
+                </button>
+              )}
+              <div className="relative">
+                <div className="absolute inset-0 bg-gradient-to-br from-blue-400 to-purple-500 rounded-full blur-lg opacity-50 animate-pulse"></div>
+                <div className="relative bg-gradient-to-br from-blue-400 to-purple-500 p-3 rounded-full shadow-xl">
+                  <Snowflake className="text-white" size={28} />
+                </div>
+              </div>
+              <div>
+                <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 bg-clip-text text-transparent">
+                  {currentChatTitle || 'Frozen AI'}
+                </h1>
+                <p className="text-sm text-blue-600 font-medium">✨ En discussion avec {userName}</p>
+              </div>
+            </div>
+            
+            <div className="flex gap-2">
+              <button
+                onClick={saveConversation}
+                className="p-2 bg-green-500 text-white rounded-xl hover:bg-green-600 transition-all shadow-md"
+                title="Sauvegarder"
+              >
+                <Save size={20} />
+              </button>
+              <button
+                onClick={resetChat}
+                className="p-2 bg-orange-500 text-white rounded-xl hover:bg-orange-600 transition-all shadow-md"
+                title="Recommencer"
+              >
+                <RotateCcw size={20} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {messages.length === 1 && (
+          <div className="p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Lightbulb className="text-yellow-500" size={20} />
+              <span className="text-sm font-medium text-gray-800">Suggestions :</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {suggestions.map((suggestion, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => sendMessage(suggestion.replace(/^[^\s]+\s/, ''))}
+                  className="px-4 py-2 bg-white/60 backdrop-blur-sm border border-blue-200 rounded-full hover:opacity-80 transition-all text-sm text-gray-800 shadow-md"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {messages.map((msg, idx) => (
+            <div
+              key={idx}
+              className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'} animate-fade-in`}
+            >
+              <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center shadow-lg ${
+                msg.role === 'user' 
+                  ? 'bg-gradient-to-br from-purple-400 to-pink-500' 
+                  : 'bg-gradient-to-br from-blue-400 to-purple-500'
+              }`}>
+                {msg.role === 'user' ? (
+                  <User size={20} className="text-white" />
+                ) : (
+                  <Snowflake size={20} className="text-white" />
+                )}
+              </div>
+              <div
+                className={`max-w-xl px-5 py-4 rounded-3xl shadow-lg backdrop-blur-sm transition-all hover:scale-[1.02] ${
+                  msg.role === 'user'
+                    ? 'bg-gradient-to-br from-purple-400 to-pink-500 text-white'
+                    : 'bg-white/70 text-gray-800 border border-blue-100'
+                }`}
+              >
+                <div 
+                  className="whitespace-pre-wrap leading-relaxed"
+                  dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content) }}
+                />
+              </div>
+            </div>
+          ))}
+          
+          {(isLoading || isGeneratingImage) && (
+            <div className="flex gap-3 animate-fade-in">
+              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center shadow-lg">
+                {isGeneratingImage ? (
+                  <Camera size={20} className="text-white animate-pulse" />
+                ) : (
+                  <Snowflake size={20} className="text-white animate-spin" />
+                )}
+              </div>
+              <div className="bg-white/70 backdrop-blur-sm px-5 py-4 rounded-3xl shadow-lg border border-blue-100">
+                <div className="flex gap-2">
+                  <div className="w-2.5 h-2.5 bg-gradient-to-r from-blue-400 to-purple-500 rounded-full animate-bounce"></div>
+                  <div className="w-2.5 h-2.5 bg-gradient-to-r from-blue-400 to-purple-500 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+                  <div className="w-2.5 h-2.5 bg-gradient-to-r from-blue-400 to-purple-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                </div>
+              </div>
+            </div>
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+
+        <div className="relative backdrop-blur-md bg-white/30 border-t border-white/20 p-4 shadow-lg">
+          <div className="flex gap-3 max-w-4xl mx-auto">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyPress={handleKeyPress}
+              placeholder={t.placeholder}
+              className="flex-1 px-6 py-4 bg-white/60 backdrop-blur-sm border-2 border-blue-200 rounded-full focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent shadow-md transition-all placeholder-blue-400 text-gray-800"
+              disabled={isLoading || isGeneratingImage}
+            />
+            <button
+              onClick={() => sendMessage()}
+              disabled={!input.trim() || isLoading || isGeneratingImage}
+              className="bg-gradient-to-br from-blue-400 to-purple-500 text-white px-6 py-4 rounded-full hover:from-blue-500 hover:to-purple-600 disabled:from-gray-300 disabled:to-gray-400 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl transform hover:scale-105 active:scale-95"
+            >
+              <Send size={22} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <style>{`
+        @keyframes fade-in {
+          from {
+            opacity: 0;
+            transform: translateY(10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .animate-fade-in {
+          animation: fade-in 0.3s ease-out;
+        }
+      `}</style>
+    </div>
+  );
+}
